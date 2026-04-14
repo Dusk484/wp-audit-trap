@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>W R U Looking for...??? Go away from my site!</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="x-audit-id" id="m-aid">
+    <style>
+        :root { --g: #00ff41; --d: #008f11; --r: #ff3333; --b: #0a0a0a; --br: #1a1a1a; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--b); color: var(--g); font-family: 'Courier New', monospace;
+            font-size: 13px; line-height: 1.5; padding: 40px 20px; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .box {
+            width: 100%; max-width: 720px; border: 1px solid var(--br);
+            background: #000; padding: 30px; border-radius: 2px;
+        }
+        h1 {
+            color: var(--r); text-align: center; letter-spacing: 5px;
+            margin: 0 0 8px 0; font-size: 34px; font-weight: bold;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.5);
+        }
+        .brand {
+            text-align: center; color: var(--d); font-size: 12px;
+            margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px solid var(--br);
+        }
+        .brand strong { color: var(--g); font-size: 14px; display: block; margin-top: 4px; }
+        .row { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin-bottom: 10px; }
+        .lbl { color: var(--d); font-weight: bold; }
+        .val { color: #eee; word-break: break-all; }
+        .val.hl { color: var(--g); }
+        .foot {
+            margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--br);
+            font-size: 11px; color: var(--d); display: flex; justify-content: space-between;
+        }
+        .prog { margin: 15px 0; height: 3px; background: var(--br); border-radius: 1px; overflow: hidden; }
+        .prog > div { height: 100%; background: var(--g); width: 0; transition: width 0.3s; }
+        .warn { color: var(--r); font-weight: bold; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        @media (max-width: 600px) {
+            .row { grid-template-columns: 1fr; gap: 2px 0; margin-bottom: 14px; }
+            .lbl { margin-bottom: 2px; }
+            h1 { font-size: 28px; letter-spacing: 3px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>GO FUCK OFF</br> A VPN won't save you!</h1>
+        <div class="brand">idf BlackH(8ghost) bh138a-knel<strong>@duskwebster</strong></div>
+
+        <div class="row"><span class="lbl">Audit ID</span><span class="val" id="aid">...</span></div>
+        <div class="row"><span class="lbl">Client IP</span><span class="val hl" id="ip">...</span></div>
+        <div class="row"><span class="lbl">WebRTC Leak</span><span class="val hl" id="webrtc">scanning...</span></div>
+        <div class="row"><span class="lbl">Location</span><span class="val" id="loc">...</span></div>
+        <div class="row"><span class="lbl">ISP / Org</span><span class="val" id="isp">...</span></div>
+        <div class="row"><span class="lbl">User Agent</span><span class="val" id="ua">...</span></div>
+        <div class="row"><span class="lbl">Canvas Sig</span><span class="val" id="ch">...</span></div>
+        <div class="row"><span class="lbl">Audio Sig</span><span class="val" id="au">...</span></div>
+        <div class="row"><span class="lbl">GPU Renderer</span><span class="val" id="gp">...</span></div>
+        <div class="row"><span class="lbl">Session Hash</span><span class="val hl" id="sh">...</span></div>
+        <div class="row"><span class="lbl">Risk Level</span><span class="val" id="risk">analyzing...</span></div>
+        <div class="prog"><div id="pb"></div></div>
+        <div class="foot"><span>Trace: <span id="ts">...</span></span><span>Env: <span id="env">...</span></span></div>
+    </div>
+
+    <script>
+    /* stana curiosi del wp-admin! Audit Module v3.0 | Multi-STUN, IndexedDB Persistence, Advanced Fingerprinting */
+    (function() {
+        'use strict';
+
+        const CFG = {
+            pixel: '/wp-content/uploads/audit-pixel.png',
+            storageKey: '_sec_audit_v3',
+            idbName: '_w_rtc_audit_db',
+            idbStore: 'fingerprints',
+            idbTTL: 90 * 24 * 60 * 60 * 1000, // 90 giorni
+            salt: 'x_9f2a8c1d',
+            stunServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' },
+                { urls: 'stun:twilio.metered.ca:3478' }
+            ],
+            turnServer: {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+            }
+        };
+
+        const Util = {
+            uuid: () => crypto.randomUUID ? crypto.randomUUID() : 'req_' + Array.from(crypto.getRandomValues(new Uint32Array(4)), b => b.toString(16).padStart(8,'0')).join(''),
+            ts: () => Math.floor(Date.now() / 1000),
+            now: () => Date.now(),
+            
+            sha256: async (str) => {
+                const enc = new TextEncoder();
+                const buf = await crypto.subtle.digest('SHA-256', enc.encode(str));
+                return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            },
+
+            // Check avanzati per ambiente headless/automazione
+            validateEnv: () => {
+                const flags = {
+                    wd: !!navigator.webdriver,
+                    chrome: !!window.chrome,
+                    phantom: !!window._phantom,
+                    selenium: !!window.__selenium_unwrapped,
+                    headless: !window.outerWidth && !window.outerHeight,
+                    devtools: window.outerHeight - window.innerHeight > 160,
+                    automation: document.documentElement.getAttribute('webdriver') === 'true',
+                    permissions: false,
+                    debugger: false
+                };
+
+                // Check permissions API per rilevare comportamenti anomali
+                if (navigator.permissions && navigator.permissions.query) {
+                    try {
+                        navigator.permissions.query({name: 'notifications'}).then(p => {
+                            flags.permissions = (p.state === 'prompt' && p.onchange !== null);
+                        }).catch(() => {});
+                    } catch {}
+                }
+
+                // Debugger detection via timing attack
+                const start = performance.now();
+                debugger; // Se DevTools è aperto, questo rallenta l'esecuzione
+                const end = performance.now();
+                flags.debugger = (end - start) > 100;
+
+                let score = 0;
+                for (const k in flags) if (flags[k]) score++;
+                
+                return {
+                    profile: flags,
+                    classification: score > 3 ? 'automated' : score > 1 ? 'suspicious' : 'standard',
+                    confidence: Math.min(99, Math.round(score * 22.5)),
+                    score,
+                    ts: Util.ts()
+                };
+            },
+
+            measureRenderLatency: () => {
+                return new Promise((resolve) => {
+                    const t0 = performance.now();
+                    const el = document.createElement('div');
+                    el.style.cssText = 'position:absolute;visibility:hidden;';
+                    document.body.appendChild(el);
+                    requestAnimationFrame(() => {
+                        const delta = Math.round(performance.now() - t0);
+                        document.body.removeChild(el);
+                        resolve(delta);
+                    });
+                });
+            },
+
+            canvasSig: () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const ctx = c.getContext('2d');
+                    c.width = 200; c.height = 50;
+                    ctx.font = '12px monospace';
+                    ctx.fillText('audit::' + Date.now(), 2, 20);
+                    ctx.fillStyle = '#0f0'; ctx.fillRect(0, 0, 5, 5);
+                    
+                    ctx.rotate(0.002);
+                    ctx.fillText('v3', 180, 45);
+                    return c.toDataURL().slice(0, 40).split(',').pop();
+                } catch { return 'disabled'; }
+            },
+
+            // AudioContext fingerprint: elaborazione segnale + analisi FFT
+            audioSig: async () => {
+                try {
+                    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioCtx.createOscillator();
+                    const analyser = audioCtx.createAnalyser();
+                    const gain = audioCtx.createGain();
+                    
+                    oscillator.type = 'triangle';
+                    oscillator.frequency.value = 440;
+                    gain.gain.value = 0.1;
+                    
+                    oscillator.connect(analyser);
+                    analyser.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    oscillator.start();
+                    analyser.fftSize = 2048;
+                    const bufferLength = analyser.frequencyBinCount;
+                    const dataArray = new Uint8Array(bufferLength);
+                    
+                    await new Promise(r => setTimeout(r, 50)); // Attendi elaborazione
+                    analyser.getByteFrequencyData(dataArray);
+                    
+                    oscillator.stop();
+                    audioCtx.close();
+                    
+                    // Hash dei primi 32 valori per signature compatta
+                    const sample = Array.from(dataArray.slice(0, 32)).join(',');
+                    return await Util.sha256(sample + CFG.salt).then(h => h.slice(0, 16));
+                } catch { return 'unavailable'; }
+            },
+
+            gpuSig: () => {
+                try {
+                    const c = document.createElement('canvas');
+                    const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+                    if (!gl) return 'unavailable';
+                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    if (!ext) return 'unavailable';
+                    const r = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+                    return r.length > 50 ? r.slice(0, 50) + '...' : r;
+                } catch { return 'unavailable'; }
+            },
+
+            // Persistenza in IndexedDB con TTL e hash di integrità
+            persistFingerprint: async (data) => {
+                return new Promise((resolve, reject) => {
+                    try {
+                        const request = indexedDB.open(CFG.idbName, 1);
+                        
+                        request.onupgradeneeded = (e) => {
+                            const db = e.target.result;
+                            if (!db.objectStoreNames.contains(CFG.idbStore)) {
+                                const store = db.createObjectStore(CFG.idbStore, { keyPath: 'id' });
+                                store.createIndex('ts', 'ts', { unique: false });
+                            }
+                        };
+                        
+                        request.onsuccess = (e) => {
+                            const db = e.target.result;
+                            const tx = db.transaction([CFG.idbStore], 'readwrite');
+                            const store = tx.objectStore(CFG.idbStore);
+                            
+                            // Pulizia entry scadute
+                            const index = store.index('ts');
+                            const cutoff = Util.now() - CFG.idbTTL;
+                            index.openCursor().onsuccess = (ev) => {
+                                const cursor = ev.target.result;
+                                if (cursor && cursor.value.ts < cutoff) {
+                                    store.delete(cursor.primaryKey);
+                                    cursor.continue();
+                                }
+                            };
+                            
+                            // Salvataggio nuovo fingerprint
+                            const entry = {
+                                id: data.auditId,
+                                ts: Util.now(),
+                                webrtc: data.webrtcIPs,
+                                network: data.networkInfo,
+                                fingerprint: data.fingerprintHash,
+                                env: data.envClassification,
+                                risk: data.riskLevel
+                            };
+                            store.put(entry);
+                            
+                            tx.oncomplete = () => { db.close(); resolve(true); };
+                            tx.onerror = () => { db.close(); reject(false); };
+                        };
+                        
+                        request.onerror = () => reject(false);
+                    } catch {
+                        reject(false);
+                    }
+                });
+            }
+        };
+
+        // ─────────────────────────────────────────────────────────────
+        // WebRTC IP Discovery - Multi-STUN + TURN fallback + Network enumeration
+        // ─────────────────────────────────────────────────────────────
+        async function discoverWebRTCIPs() {
+            return new Promise((resolve) => {
+                const ips = new Map(); // Usa Map per deduplicare per IP + tipo
+                let pc = null;
+                let gathered = false;
+                
+                const iceConfig = {
+                    iceServers: [...CFG.stunServers, CFG.turnServer],
+                    iceTransportPolicy: 'all',
+                    bundlePolicy: 'max-bundle'
+                };
+                
+                try {
+                    pc = new RTCPeerConnection(iceConfig);
+                } catch (e) {
+                    resolve({ public: [], local: [], all: [] });
+                    return;
+                }
+                
+                // Data channel per forzare ICE gathering anche senza stream
+                try { pc.createDataChannel('audit'); } catch {}
+                
+                pc.onicecandidate = (e) => {
+                    if (!e.candidate) return;
+                    
+                    const candidate = e.candidate.candidate;
+                    if (!candidate) return;
+                    
+                    // Parsing candidate ICE: formato RFC 5245
+                    // a=foundation component protocol priority address port typ type [raddr rport]
+                    const parts = candidate.split(' ');
+                    if (parts.length < 7) return;
+                    
+                    const ip = parts[4];
+                    const port = parts[5];
+                    const typeIdx = parts.indexOf('typ');
+                    const type = typeIdx > 0 && parts[typeIdx + 1] ? parts[typeIdx + 1] : 'unknown';
+                    
+                    if (!ip || ip === '0.0.0.0' || ip.endsWith('.local')) return;
+                    
+                    // Classificazione interfaccia
+                    let category = 'unknown';
+                    if (type === 'host') {
+                        if (/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)/.test(ip)) {
+                            category = 'local_ipv4';
+                        } else if (/^fd[0-9a-f]{2}:/i.test(ip) || /^fe80:/i.test(ip)) {
+                            category = 'local_ipv6';
+                        } else {
+                            category = 'public';
+                        }
+                    } else if (type === 'srflx') {
+                        category = 'public_reflexive';
+                    } else if (type === 'relay') {
+                        category = 'turn_relay';
+                    }
+                    
+                    // Salva con chiave univoca IP+tipo
+                    const key = `${ip}|${type}`;
+                    if (!ips.has(key)) {
+                        ips.set(key, { ip, port, type, category, candidate: candidate.slice(0, 80) });
+                    }
+                };
+
+                const finish = () => {
+                    if (gathered) return;
+                    gathered = true;
+                    
+                    const result = { public: [], local: [], all: [] };
+                    for (const entry of ips.values()) {
+                        result.all.push(entry);
+                        if (entry.category.startsWith('local')) {
+                            result.local.push(entry.ip);
+                        } else if (entry.category.includes('public')) {
+                            result.public.push(entry.ip);
+                        }
+                    }
+                    
+                    cleanup();
+                    resolve(result);
+                };
+                
+                pc.onicegatheringstatechange = () => {
+                    if (pc && pc.iceGatheringState === 'complete') {
+                        finish();
+                    }
+                };
+
+                function cleanup() {
+                    if (pc) {
+                        pc.onicecandidate = null;
+                        pc.onicegatheringstatechange = null;
+                        pc.close();
+                        pc = null;
+                    }
+                }
+
+                // Trigger ICE gathering con offer
+                pc.createOffer()
+                    .then(offer => pc.setLocalDescription(offer))
+                    .catch(() => {});
+                    
+                // Timeout di sicurezza (5s per multi-STUN)
+                setTimeout(finish, 5000);
+            });
+        }
+
+        // Correlazione IP pubblico vs WebRTC per rilevamento VPN/Proxy
+        function correlateIPs(publicIP, webrtcData) {
+            const result = {
+                vpn_detected: false,
+                proxy_detected: false,
+                tor_exit: false,
+                mismatch: false,
+                details: []
+            };
+            
+            if (!publicIP || !webrtcData.public.length) return result;
+            
+            // Check 1: IP pubblico diverso da tutti gli IP WebRTC pubblici
+            const publicMatches = webrtcData.public.some(ip => ip === publicIP);
+            if (!publicMatches && webrtcData.public.length > 0) {
+                result.mismatch = true;
+                result.details.push('public_ip_mismatch');
+            }
+            
+            // Check 2: Presenza di IP in range noti per VPN/Proxy (lista semplificata)
+            const knownVpnRanges = [
+                /^185\.220\./, /^192\.42\./, /^104\.244\./, // Tor exit nodes comuni
+                /^45\.(142|143|144)\./, /^91\.219\./, // VPN commerciali note
+                /^23\.129\./, /^199\.249\./ // Proxy residenziali
+            ];
+            
+            const allIPs = [...new Set([...webrtcData.public, ...webrtcData.local])];
+            for (const ip of allIPs) {
+                if (knownVpnRanges.some(re => re.test(ip))) {
+                    result.vpn_detected = true;
+                    result.details.push('known_vpn_range');
+                    break;
+                }
+            }
+            
+            // Check 3: ASN/Org da ipapi per conferma (se disponibile)
+            
+            
+            return result;
+        }
+
+        async function init() {
+            const auditId = Util.uuid();
+            document.getElementById('m-aid').content = auditId;
+            document.getElementById('aid').textContent = auditId;
+            document.getElementById('ts').textContent = new Date().toISOString();
+            
+            const pb = document.getElementById('pb');
+            pb.style.width = '10%';
+
+            // 1. IP & Geo (Public API)
+            let ipData = null;
+            let publicIP = null;
+            try {
+                const ctrl = new AbortController();
+                const t = setTimeout(() => ctrl.abort(), 6000);
+                const res = await fetch('https://ipapi.co/json/', { signal: ctrl.signal });
+                clearTimeout(t);
+                if (res.ok) ipData = await res.json();
+            } catch {}
+
+            pb.style.width = '20%';
+            if (ipData && ipData.ip) {
+                publicIP = ipData.ip;
+                document.getElementById('ip').textContent = publicIP;
+                document.getElementById('loc').textContent = [ipData.city, ipData.region, ipData.country_name].filter(Boolean).join(', ');
+                document.getElementById('isp').textContent = ipData.org || '-';
+            } else {
+                document.getElementById('ip').textContent = 'masked';
+                document.getElementById('loc').textContent = '-';
+                document.getElementById('isp').textContent = '-';
+            }
+
+            pb.style.width = '30%';
+
+            // 2. WebRTC IP Discovery (Multi-STUN + Network enumeration)
+            let webrtcData = { public: [], local: [], all: [] };
+            try {
+                webrtcData = await discoverWebRTCIPs();
+            } catch {}
+            
+            pb.style.width = '45%';
+            
+            const webrtcEl = document.getElementById('webrtc');
+            if (webrtcData.all.length > 0) {
+                // Mostra IP con indicazione del tipo per effetto "inquietante"
+                const display = webrtcData.all.map(e => 
+                    `${e.ip}${e.type !== 'host' ? `(${e.type})` : ''}`
+                ).join(', ');
+                webrtcEl.textContent = display;
+            } else {
+                webrtcEl.textContent = 'blocked / mDNS / isolated';
+            }
+
+            // 3. Correlazione IP + Risk assessment
+            const correlation = correlateIPs(publicIP, webrtcData);
+            const riskEl = document.getElementById('risk');
+            if (correlation.vpn_detected || correlation.mismatch) {
+                riskEl.innerHTML = '<span class="warn">HIGH</span> [vpn/proxy detected]';
+            } else if (webrtcData.local.length > 0) {
+                riskEl.textContent = 'MEDIUM [local interfaces exposed]';
+            } else {
+                riskEl.textContent = 'LOW [standard config]';
+            }
+
+            pb.style.width = '55%';
+
+            // 4. Fingerprint Collection (Canvas + Audio + GPU)
+            document.getElementById('ua').textContent = navigator.userAgent;
+            document.getElementById('ch').textContent = Util.canvasSig();
+            
+            // Audio fingerprint (async)
+            const audioHash = await Util.audioSig();
+            document.getElementById('au').textContent = audioHash;
+            
+            document.getElementById('gp').textContent = Util.gpuSig();
+
+            pb.style.width = '70%';
+
+            // 5. Environment Validation & Timing
+            const env = Util.validateEnv();
+            const latency = await Util.measureRenderLatency();
+            document.getElementById('env').textContent = `${env.classification} [conf:${env.confidence}%] (lat:${latency}ms)`;
+
+            // 6. Session Integrity Hash (combinazione avanzata)
+            const fpPayload = [
+                auditId, 
+                navigator.userAgent, 
+                screen.width, screen.height, 
+                Intl.DateTimeFormat().resolvedOptions().timeZone, 
+                env.score, 
+                latency, 
+                webrtcData.all.map(e => e.ip).join('|'),
+                audioHash,
+                correlation.details.join(',')
+            ].join('|');
+            const hash = await Util.sha256(fpPayload);
+            document.getElementById('sh').textContent = hash.slice(0, 24) + '...';
+
+            pb.style.width = '85%';
+
+            // 7. Persistenza fingerprint in IndexedDB
+            try {
+                await Util.persistFingerprint({
+                    auditId,
+                    webrtcIPs: webrtcData.all.map(e => e.ip),
+                    networkInfo: {
+                        public: webrtcData.public,
+                        local: webrtcData.local,
+                        correlation
+                    },
+                    fingerprintHash: hash,
+                    envClassification: env.classification,
+                    riskLevel: correlation.vpn_detected ? 'high' : 'medium'
+                });
+            } catch {}
+
+            // 8. Telemetry Pixel
+            try {
+                const img = new Image();
+                img.src = CFG.pixel + '?id=' + encodeURIComponent(auditId) + 
+                          '&env=' + env.classification + 
+                          '&conf=' + env.confidence +
+                          '&lat=' + latency + 
+                          '&webrtc=' + encodeURIComponent(webrtcData.all.map(e => e.ip).join(',')) +
+                          '&risk=' + (correlation.vpn_detected ? 'high' : 'low') +
+                          '&audio=' + audioHash +
+                          '&t=' + Util.ts();
+                img.onload = img.onerror = () => {};
+            } catch {}
+
+            // 9. Session Persistence 
+            try {
+                localStorage.setItem(CFG.storageKey, JSON.stringify({
+                    id: auditId,
+                    ts: Util.ts(),
+                    env: env.classification,
+                    hash: hash.slice(0, 16),
+                    webrtc: webrtcData.all.length,
+                    risk: correlation.vpn_detected ? 'high' : 'medium'
+                }));
+            } catch {}
+
+            pb.style.width = '100%';
+        }<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SECURITY ALERT: ACCESS DENIED</title>
+    <meta name="robots" content="noindex, nofollow">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="x-audit-id" id="m-aid">
+    <style>
+        :root { --g: #00ff41; --d: #008f11; --r: #ff3333; --b: #0a0a0a; --br: #1a1a1a; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--b); color: var(--g); font-family: 'Courier New', monospace;
+            font-size: 13px; line-height: 1.5; padding: 40px 20px; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .box {
+            width: 100%; max-width: 720px; border: 1px solid var(--br);
+            background: #000; padding: 30px; border-radius: 2px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+        }
+        h1 {
+            color: var(--r); text-align: center; letter-spacing: 3px;
+            margin: 0 0 8px 0; font-size: 28px; font-weight: bold;
+            text-shadow: 0 0 10px rgba(255, 51, 51, 0.6);
+        }
+        .brand {
+            text-align: center; color: var(--d); font-size: 11px;
+            margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid var(--br);
+            opacity: 0.8;
+        }
+        .brand strong { color: var(--g); font-size: 13px; display: block; margin-top: 4px; }
+        
+        .row { display: grid; grid-template-columns: 140px 1fr; gap: 8px 15px; margin-bottom: 12px; align-items: baseline; }
+        .lbl { color: var(--d); font-weight: bold; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+        .val { color: #eee; word-break: break-all; font-family: 'Consolas', monospace; font-size: 14px; }
+        .val.hl { color: var(--g); }
+        .val.warn { color: var(--r); font-weight: bold; text-shadow: 0 0 5px rgba(255,0,0,0.5); }
+        
+        .foot {
+            margin-top: 30px; padding-top: 15px; border-top: 1px solid var(--br);
+            font-size: 10px; color: #555; display: flex; justify-content: space-between;
+        }
+        .prog { margin: 20px 0; height: 2px; background: var(--br); border-radius: 1px; overflow: hidden; }
+        .prog > div { height: 100%; background: var(--g); width: 0; transition: width 0.4s; }
+        
+        .scan-anim { animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        @media (max-width: 600px) {
+            .row { grid-template-columns: 1fr; gap: 2px 0; margin-bottom: 15px; }
+            .lbl { margin-bottom: 2px; color: #666; }
+            h1 { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h1>UNAUTHORIZED ACCESS DETECTED</h1>
+        <div class="brand">Security Audit Module v3.4 // ID: <strong id="header-aid">...</strong></div>
+
+        <!-- Dati GeoIP (API fissa) -->
+        <div class="row"><span class="lbl">Client IP (Geo)</span><span class="val hl" id="ip">resolving...</span></div>
+        <div class="row"><span class="lbl">Organization</span><span class="val" id="org">resolving...</span></div>
+        <div class="row"><span class="lbl">Coordinates</span><span class="val" id="loc">resolving...</span></div>
+        
+        <div style="height: 1px; background: #1a1a1a; margin: 15px 0;"></div>
+
+        <!-- Dati WebRTC (Intrusivi/Locali) -->
+        <div class="row"><span class="lbl">WebRTC Leaks</span><span class="val hl" id="webrtc">scanning interfaces...</span></div>
+        <div class="row"><span class="lbl">Interfaces</span><span class="val" id="interfaces">...</span></div>
+        
+        <div style="height: 1px; background: #1a1a1a; margin: 15px 0;"></div>
+
+        <!-- Fingerprint Avanzati -->
+        <div class="row"><span class="lbl">Canvas Sig</span><span class="val" id="canvas">calculating...</span></div>
+        <div class="row"><span class="lbl">Audio Sig</span><span class="val" id="audio">pending...</span></div>
+        <div class="row"><span class="lbl">WebGL GPU</span><span class="val" id="gpu">...</span></div>
+        
+        <div style="height: 1px; background: #1a1a1a; margin: 15px 0;"></div>
+
+        <!-- Analisi Rischio -->
+        <div class="row"><span class="lbl">Threat Level</span><span class="val" id="risk">calculating...</span></div>
+        <div class="row"><span class="lbl">Session Hash</span><span class="val" id="hash">...</span></div>
+        
+        <div class="prog"><div id="pb"></div></div>
+        <div class="foot">
+            <span>AUDIT ID: <span id="footer-aid">...</span></span>
+            <span>TIMESTAMP: <span id="ts">...</span></span>
+            <span>ENV: <span id="env">...</span></span>
+        </div>
+    </div>
+
+    <script>
+    /* 
+     
+     * Features: Multi-STUN, IndexedDB Persistence, AudioContext Fingerprinting, IP Correlation
+     * Warning: Client-side execution only. No server-side code required for basic display.
+     */
+    (function() {
+        'use strict';
+
+        // CONFIGURAZIONE
+        const CFG = {
+            // Multi-STUN
+            stunServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' }
+            ],
+            db: 'sec_audit_v3_store',
+            storageKey: '_sec_audit_v3'
+        };
+
+        const UI = {
+            el: (id) => document.getElementById(id),
+            set: (id, text) => {
+                const e = document.getElementById(id);
+                if(e) e.textContent = text;
+            },
+            setWarn: (id, text) => {
+                const e = document.getElementById(id);
+                if(e) {
+                    e.textContent = text;
+                    e.classList.add('warn');
+                }
+            }
+        };
+
+        const Util = {
+            uuid: () => crypto.randomUUID ? crypto.randomUUID() : 'id_' + Math.random().toString(36).substr(2, 9),
+            ts: () => Date.now(),
+            
+            // Hash SHA-256 per fingerprinting unico
+            hash: async (str) => {
+                const msgBuffer = new TextEncoder().encode(str);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            },
+
+            // Rilevamento Ambiente (Headless, DevTools, Automation)
+            checkEnv: () => {
+                let score = 0;
+                let flags = [];
+                if (navigator.webdriver) { score += 2; flags.push('AUTOMATED'); }
+                if (window._phantom || window.__phantomas) { score += 2; flags.push('PHANTOM'); }
+                if (window.callPhantom) { score += 2; flags.push('CASPER'); }
+                if (window.outerHeight - window.innerHeight > 200) { score += 1; flags.push('DEVTOOLS'); }
+                if (navigator.languages.length === 0) { score += 1; flags.push('HEADLESS'); }
+                
+                return { score, flags: flags.join(' | ') || 'STANDARD' };
+            }
+        };
+
+        // ─────────────────────────────────────────────────────
+        // 1. MULTI-STUN & WEBRTC LEAK DETECTION
+        // ─────────────────────────────────────────────────────
+        async function getWebRTCInfo() {
+            return new Promise((resolve) => {
+                const ips = [];
+                const interfaces = [];
+                
+                // Configurazione Multi-STUN
+                const config = { iceServers: CFG.stunServers };
+                const pc = new RTCPeerConnection(config);
+                
+                // Forza la creazione di un canale per avviare ICE gathering
+                pc.createDataChannel('audit');
+                
+                pc.onicecandidate = (e) => {
+                    if (e.candidate) {
+                        const parts = e.candidate.candidate.split(' ');
+                        const ip = parts[4];
+                        const type = parts[7]; // host, srflx, prflx, relay
+                        
+                        // Filtra indirizzi locali mDNS (.local)
+                        if (ip && !ip.endsWith('.local') && !ips.includes(ip)) {
+                            ips.push(ip);
+                            
+                            // Classificazione interfaccia
+                            let category = "Public/VPN";
+                            if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) {
+                                category = "Local LAN";
+                            } else if (type === 'srflx') {
+                                category = "Reflexive (Public)";
+                            }
+                            interfaces.push(`${ip} [${category}]`);
+                        }
+                    } else {
+                        // ICE Gathering completato
+                        pc.close();
+                        resolve({ ips, interfaces });
+                    }
+                };
+
+                pc.createOffer()
+                    .then(offer => pc.setLocalDescription(offer))
+                    .catch(() => resolve({ ips, interfaces }));
+
+                // Timeout di sicurezza (3 secondi)
+                setTimeout(() => {
+                    pc.close();
+                    resolve({ ips, interfaces });
+                }, 3000);
+            });
+        }
+
+        // ─────────────────────────────────────────────────────
+        // 2. AUDIO FINGERPRINTING 
+        // ─────────────────────────────────────────────────────
+        async function getAudioSig() {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return 'unavailable';
+                
+                // Nota: Su alcuni browser serve user-interaction. Se fallisce, restituisce errore.
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const analyser = ctx.createAnalyser();
+                const gain = ctx.createGain();
+                const scriptProcessor = ctx.createScriptProcessor(4096, 1, 1);
+
+                gain.gain.value = 0; // Silenzioso per l'utente
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(10000, ctx.currentTime);
+
+                osc.connect(analyser);
+                analyser.connect(scriptProcessor);
+                scriptProcessor.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(0);
+
+                return new Promise((resolve) => {
+                    scriptProcessor.onaudioprocess = (e) => {
+                        const data = e.inputBuffer.getChannelData(0);
+                        // Campionamento semplice per generare un hash unico basato sull'hardware audio
+                        const sum = data.reduce((a, b) => a + Math.abs(b), 0);
+                        ctx.close();
+                        resolve(Util.hash(sum.toString()));
+                    };
+                    setTimeout(() => { ctx.close(); resolve('timeout'); }, 500);
+                });
+            } catch (e) {
+                return 'blocked/secure';
+            }
+        }
+
+        // ─────────────────────────────────────────────────────
+        // 3. PERSISTENZA 
+        // ─────────────────────────────────────────────────────
+        function persistData(data) {
+            try {
+                const request = indexedDB.open(CFG.db, 1);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('logs')) {
+                        db.createObjectStore('logs', { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = (e) => {
+                    const db = e.target.result;
+                    const tx = db.transaction(['logs'], 'readwrite');
+                    tx.objectStore('logs').put({
+                        id: data.auditId,
+                        timestamp: data.timestamp,
+                        risk: data.risk,
+                        ip: data.publicIp,
+                        leaks: data.webrtcLeaks
+                    });
+                    db.close();
+                };
+            } catch (e) {
+                
+            }
+        }
+
+        // ─────────────────────────────────────────────────────
+        // MAIN EXECUTION
+        // ─────────────────────────────────────────────────────
+        async function init() {
+            const auditId = Util.uuid();
+            UI.set('header-aid', auditId);
+            UI.set('footer-aid', auditId);
+            UI.set('ts', new Date().toISOString());
+            
+            const pb = UI.el('pb');
+            pb.style.width = '20%';
+
+            // 1. GEOIP API 
+            let publicIp = '';
+            try {
+                const res = await fetch('https://ipwho.is/', { 
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+                if(data.success) {
+                    publicIp = data.ip;
+                    UI.set('ip', data.ip);
+                    UI.set('org', `${data.connection.isp} (ASN${data.connection.asn})`);
+                    UI.set('loc', `${data.city}, ${data.region}, ${data.country}`);
+                }
+            } catch(e) {
+                UI.set('ip', 'BLOCKED/BOT');
+            }
+
+            pb.style.width = '40%';
+
+            // 2. WEBRTC & INTERFACES
+            const webrtcData = await getWebRTCInfo();
+            if(webrtcData.ips.length > 0) {
+                UI.set('webrtc', webrtcData.ips.join(' | '));
+                UI.set('interfaces', webrtcData.interfaces.join('; '));
+            } else {
+                UI.set('webrtc', 'NO LEAK (Isolated)');
+                UI.set('interfaces', 'None detected');
+            }
+
+            pb.style.width = '60%';
+
+            // 3. FINGERPRINTING
+            const env = Util.checkEnv();
+            UI.set('env', env.flags);
+            
+            // Canvas
+            try {
+                const c = document.createElement('canvas');
+                c.width = 200; c.height = 50;
+                const ctx = c.getContext('2d');
+                ctx.textBaseline = "top";
+                ctx.font = "14px 'Arial'";
+                ctx.fillStyle = "#f60";
+                ctx.fillRect(125,1,62,20);
+                ctx.fillStyle = "#069";
+                ctx.fillText("audit-v3", 2, 15);
+                ctx.fillStyle = "rgba(102, 204, 0, 0.7)";
+                ctx.fillText("audit-v3", 4, 17);
+                const dataURL = c.toDataURL();
+                const hash = await Util.hash(dataURL);
+                UI.set('canvas', hash.substr(0, 16) + '...');
+            } catch(e) { UI.set('canvas', 'FAILED'); }
+
+            // Audio 
+            const audioSig = await getAudioSig();
+            UI.set('audio', audioSig);
+
+            // GPU
+            try {
+                const c = document.createElement('canvas');
+                const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+                const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+                const renderer = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : 'Unknown';
+                UI.set('gpu', renderer.substring(0, 35) + '...');
+            } catch(e) { UI.set('gpu', 'DISABLED'); }
+
+            pb.style.width = '80%';
+
+            // 4. ANALISI RISCHIO 
+            let riskLevel = "LOW";
+            if (env.score > 0) riskLevel = "MEDIUM";
+            
+            // Se l'IP WebRTC è diverso dall'IP Geo (spesso VPN)
+            if (publicIp && webrtcData.ips.length > 0) {
+                const match = webrtcData.ips.some(ip => ip === publicIp);
+                if (!match) {
+                    riskLevel = "HIGH";
+                    UI.setWarn('risk', '⚠ HIGH (Proxy/VPN Detected)');
+                } else {
+                    UI.set('risk', 'MEDIUM (Match verified)');
+                }
+            } else if (webrtcData.ips.length > 0 && !publicIp) {
+                // Se la GeoAPI fallisce ma WebRTC trova IP locali
+                riskLevel = "HIGH";
+                UI.setWarn('risk', '⚠ HIGH (Network Leaks)');
+            } else if (riskLevel === "MEDIUM") {
+                 UI.set('risk', 'MEDIUM (Suspicious Env)');
+            } else {
+                UI.set('risk', 'LOW (Standard)');
+            }
+
+            // 5. PERSISTENZA
+            const finalHash = await Util.hash(auditId + publicIp + webrtcData.ips.join(''));
+            UI.set('hash', finalHash.substr(0, 12));
+            
+            persistData({
+                auditId: auditId,
+                timestamp: Util.ts(),
+                risk: riskLevel,
+                publicIp: publicIp,
+                webrtcLeaks: webrtcData.ips
+            });
+
+            pb.style.width = '100%';
+        }
+
+        // Avvio
+        if(document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+
+    })();
+    </script>
+    <!-- [SECURITY NOTICE] IndexedDB persistence active. Session fingerprint logged locally. 
+         Do not attempt to spoof headers; client-side telemetry bypasses proxy settings. -->
+</body>
+</html>
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    })();
+    </script>
+</body>
+</html>
